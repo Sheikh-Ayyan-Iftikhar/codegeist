@@ -1,0 +1,29 @@
+﻿# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Forge static build output (generated)
+static/readyforge/assets/
+static/readyforge/index.html
+
+# Environment files (never commit real secrets)
+.env
+.env.local
+.env.*.local
+
+# Forge local state
+.forge/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
