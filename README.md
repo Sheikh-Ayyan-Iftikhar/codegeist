@@ -11,7 +11,7 @@ ReadyForge is an Atlassian Forge Jira issue panel that helps teams evaluate whet
 
 ## Deterministic analysis (no AI/LLM)
 
-ReadyForge readiness analysis is deterministic and runs locally in the Forge backend using the Core Engine rules (R-001–R-009). It does **not** currently use AI, LLMs, or external model services.
+ReadyForge readiness analysis is deterministic and runs locally in the Forge backend using the Core Engine rules (R-001–R-009). It does **not** currently use AI, LLMs, or external model services. AI/LLM functionality is intentionally deferred.
 
 ## Required Jira permissions
 
@@ -22,42 +22,88 @@ Configured in `manifest.yml`:
 
 **Permission note:** `write:jira-work` is broader than comment-only access (it can include issue create/edit/delete/worklog capabilities by scope). ReadyForge currently uses it only for the explicit, user-confirmed "Post readiness comment" action. No other Jira write actions are implemented.
 
-## Install / configure (development)
+## Environments
+
+- **Development:** used for iterative testing. Installed on `sheikh-ayyan.atlassian.net` (Jira).
+- **Production:** deployed for Codegeist judge access. Installed on `sheikh-ayyan.atlassian.net` (Jira).
+
+Development and production are separate Forge environments with separate deployments/installations.
+
+## Production deployment (maintainers)
 
 Prerequisites:
 - Node.js (Forge CLI currently supports Node 22.x/24.x)
 - Forge CLI (`@forge/cli`) and Atlassian site access
 
-Typical setup:
+From `readyforge/`:
 
 ```bash
-cd readyforge
 npm install
 npm run build
-forge deploy -e development
-forge install --upgrade -e development -s <your-site>.atlassian.net -p Jira --confirm-scopes --non-interactive
+npm run typecheck
+node --experimental-strip-types --test tests/unit/jiraIssue.test.mjs tests/unit/analysis.normalize.test.mjs tests/unit/analysis.rules.test.mjs tests/unit/analysis.engine.test.mjs tests/unit/reportFormatter.test.mjs tests/unit/postReadinessComment.test.mjs
+forge lint
+forge deploy -e production
 ```
 
-The app manifest ID is already configured in `manifest.yml`. Use your own Jira site during install.
+If pre-deploy lint hangs in your local environment but `forge lint` already passed separately, you can use `forge deploy -e production --no-verify` (only after validation passes).
 
-## How to use
+## Production installation (maintainers)
 
-1. Open a Jira issue (e.g. in the ReadyForge development site).
+Install/upgrade on the authorized Jira site:
+
+```bash
+forge install --upgrade -e production -s sheikh-ayyan.atlassian.net -p Jira --confirm-scopes --non-interactive
+```
+
+The manifest app ID is already configured in `manifest.yml`. Only accept the expected scopes (`read:jira-work`, `write:jira-work`).
+
+## Judge setup (Codegeist)
+
+### Install the app (Jira site admin required)
+
+1. Open the ReadyForge installation link (shared with judges / from the project submission materials):
+   - See the full signed link in [`docs/DEPLOYMENT_AND_JUDGE_ACCESS.md`](docs/DEPLOYMENT_AND_JUDGE_ACCESS.md) (generated from Atlassian Developer Console distribution settings; "Sharing with anyone", Jira target).
+2. Sign in with an Atlassian account that is a Jira site admin.
+3. Select the Jira site where you want to install ReadyForge and confirm the requested permissions.
+4. Complete installation.
+
+**Prerequisites/restrictions:**
+- You must be a Jira administrator for the target site.
+- The app is distributed via a Forge installation link (not Marketplace).
+- The app requests `read:jira-work` and `write:jira-work` (see permission note above).
+- Installation link sharing is configured as "Sharing with anyone" in the developer console; the link must remain valid.
+
+### Use ReadyForge in Jira
+
+1. Open any Jira issue in the site where ReadyForge is installed.
+2. Open the **ReadyForge** issue panel (right-side issue panel area).
+3. Review the loaded issue details and resolver status.
+4. Click **Run analysis**.
+5. Review the readiness label and rule results (R-001–R-009).
+6. Click **Copy readiness report** to copy the report to your clipboard.
+7. (Optional) Click **Post readiness comment** to post the report to Jira. This requires explicit confirmation before posting.
+
+## How it works (user flow)
+
+1. Open a Jira issue.
 2. Open the **ReadyForge** issue panel.
 3. Click **Run analysis**.
 4. Review the readiness label and rule results.
 5. Click **Copy readiness report** to copy the report.
-6. Click **Post readiness comment** to post the report to Jira. This requires explicit confirmation before posting.
+6. Click **Post readiness comment** to post the report to Jira (explicit confirmation required).
 
 ## Limitations / known behavior
 
-- Readiness analysis is advisory and deterministic (rule-based).
+- Readiness analysis is advisory and deterministic (rule-based). No AI/LLM is used.
+- R-009 (labels/components context) is informational.
 - Copy/Post actions are disabled until analysis has been run.
 - Posting a comment is a Jira write action and requires explicit confirmation.
 - After a successful post, ReadyForge shows a session repost guard and requires explicit "Post again" confirmation to avoid accidental duplicates.
 - P4-A2–A5 (labels/components/assignment/transitions) are deferred.
 - Phase 3 AI/LLM features are deferred.
 - The panel is designed for Jira issue context (`extension.issue.key`).
+- The app requires installation on an appropriate Jira site and the listed permissions.
 
 ## Testing and build commands
 
