@@ -1,10 +1,13 @@
-import Resolver from "@forge/resolver";
+﻿import Resolver from "@forge/resolver";
 import api, { route } from "@forge/api";
 import type { HealthResponse } from "../shared/types/health";
 import type { GetIssueRequest, ReadyForgeIssue } from "../shared/types/issue";
 import type { AnalysisResult } from "../shared/types/analysis";
+import type { PostReadinessCommentResponse } from "../shared/types/actions";
 import { mapIssueResponse, normalizeIssueKey } from "./jiraIssue";
 import { analyzeIssue as analyzeReadyForgeIssue } from "./analysis";
+import { formatReadinessReportAdf } from "./actions/reportFormatter";
+import { postReadinessCommentHandler } from "./actions/postReadinessComment";
 
 const resolver = new Resolver();
 
@@ -72,6 +75,25 @@ resolver.define("analyzeIssue", async (req): Promise<AnalysisResult> => {
 
   const issue = await fetchIssue(issueKey);
   return analyzeReadyForgeIssue(issue);
+});
+
+resolver.define("postReadinessComment", async (req): Promise<PostReadinessCommentResponse> => {
+  return postReadinessCommentHandler(req as { payload?: unknown }, {
+    normalizeIssueKeyFn: normalizeIssueKey,
+    fetchIssueFn: fetchIssue,
+    analyzeFn: analyzeReadyForgeIssue,
+    formatFn: formatReadinessReportAdf,
+    requestJiraFn: async (key: string, body: unknown) => {
+      return api.asUser().requestJira(route`/rest/api/3/issue/${key}/comment`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ body })
+      }) as unknown as { ok: boolean; status: number; json: () => Promise<unknown> };
+    }
+  });
 });
 
 export const handler = resolver.getDefinitions();
